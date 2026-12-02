@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Render the Good Hope artwork</title>
+<style>
+  body { margin: 0; padding: 24px; font: 15px/1.5 system-ui, sans-serif; background: #0a1f38; color: #fff; }
+  img { display: block; width: 100%; max-width: 960px; margin-top: 16px; border-radius: 8px; }
+  code { color: #e9d6b2; }
+</style>
+</head>
+<body>
+<h1>Good Hope artwork → WebP</h1>
+<p>Developer tool. Open this page with <code>python serve.py</code> running (http://localhost:5180/tools/render-art.html).
+It draws <code>assets/img/good-hope/good-hope-dusk.svg</code> at several sizes and saves them next to it. Run it again after
+re-running <code>tools/make_good_hope_art.py</code>.</p>
+<p id="status">Working…</p>
+<img id="preview" alt="">
+<script>
+  // name -> [width, height, crop] ; crop is the source rectangle in the 1920x1200 drawing
+  const OUTPUTS = {
+    'good-hope-dusk.webp': [1920, 1200, [0, 0, 1920, 1200]],
+    'good-hope-dusk-sm.webp': [960, 600, [0, 0, 1920, 1200]],
+    'good-hope-tall.webp': [900, 1200, [600, 0, 900, 1200]],   // portrait crop around the towers, for phones
+    'thumb-good-hope.webp': [128, 128, [860, 120, 620, 620]],
+  };
+  const status = document.getElementById('status');
+  const img = new Image();
+  img.onload = async () => {
+    const lines = [];
+    for (const [name, [w, h, [sx, sy, sw, sh]]] of Object.entries(OUTPUTS)) {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/webp', w > 600 ? 0.84 : 0.8));
+      const r = await fetch(`/api/save-art?name=${name}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'image/webp' } });
+      lines.push(`${name}: ${Math.round(blob.size / 1024)} KB ${r.ok ? 'saved' : 'FAILED ' + r.status}`);
+      if (name === 'good-hope-dusk-sm.webp') document.getElementById('preview').src = URL.createObjectURL(blob);
+    }
+    status.textContent = lines.join(' · ');
+    document.title = 'done';
+  };
+  img.onerror = () => { status.textContent = 'Could not load the SVG.'; };
+  img.src = '../assets/img/good-hope/good-hope-dusk.svg';
+</script>
+</body>
+</html>
